@@ -24,6 +24,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -68,8 +69,10 @@ fun HomeScreen(
                             text = "NoxOS",
                             fontSize = 36.sp,
                             fontWeight = FontWeight.Bold,
-                            brush = Brush.horizontalGradient(
-                                listOf(NoxPurple, NoxCyan)
+                            style = TextStyle(
+                                brush = Brush.horizontalGradient(
+                                    listOf(NoxPurple, NoxCyan)
+                                )
                             )
                         )
                         Spacer(Modifier.height(4.dp))

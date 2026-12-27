@@ -17,7 +17,7 @@ class QemuEngine(private val context: Context) {
 
     fun getVmDir(vmId: String): File = File(vmsDir, vmId).also { it.mkdirs() }
 
-    fun getIsosDir(): File = isosDir
+    fun isoDirectory(): File = isosDir
 
     fun createDiskImage(vmId: String, sizeGb: Int): File {
         val diskFile = File(getVmDir(vmId), "disk.qcow2")
