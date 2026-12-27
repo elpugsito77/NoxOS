@@ -441,30 +441,17 @@ private fun IsoFileCard(iso: IsoFile, onClick: () -> Unit) {
 
 @Composable
 private fun RunningVmDisplay(vm: VirtualMachine) {
-    val pulseAlpha by rememberInfiniteTransition(label = "vmRun").animateFloat(
-        initialValue = 0.3f,
-        targetValue = 0.8f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1500, easing = CubicBezierEasing(0.65f, 0f, 0.35f, 1f)),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "pulse"
-    )
-
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier.padding(32.dp)
     ) {
-        Box(contentAlignment = Alignment.Center) {
-            Box(
-                modifier = Modifier
-                    .size(80.dp)
-                    .blur(20.dp)
-                    .background(
-                        NoxGreen.copy(alpha = pulseAlpha * 0.3f),
-                        RoundedCornerShape(20.dp)
-                    )
-            )
+        Box(
+            modifier = Modifier
+                .size(80.dp)
+                .clip(RoundedCornerShape(20.dp))
+                .background(NoxGreen.copy(alpha = 0.1f)),
+            contentAlignment = Alignment.Center
+        ) {
             Text(vm.osType.iconEmoji, fontSize = 48.sp)
         }
         Spacer(Modifier.height(20.dp))

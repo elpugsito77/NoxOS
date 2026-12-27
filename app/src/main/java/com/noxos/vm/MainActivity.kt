@@ -26,9 +26,10 @@ import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
 
-    private val repository = VmRepository()
+    private lateinit var repository: VmRepository
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        repository = VmRepository(this)
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 

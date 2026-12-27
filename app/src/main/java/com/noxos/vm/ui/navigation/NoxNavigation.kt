@@ -1,6 +1,7 @@
 package com.noxos.vm.ui.navigation
 
 import android.content.Context
+import android.widget.Toast
 import androidx.compose.animation.*
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
@@ -108,16 +109,27 @@ fun NoxNavigation(repository: VmRepository) {
                 vm = vm,
                 onBack = { navController.popBackStack() },
                 onToggleRun = {
-                    if (vm != null && vm.isoPath != null) {
-                        if (vm.status == com.noxos.vm.data.model.VmStatus.RUNNING) {
-                            repository.updateStatus(vmId, com.noxos.vm.data.model.VmStatus.STOPPED)
-                        } else {
-                            repository.updateStatus(vmId, com.noxos.vm.data.model.VmStatus.RUNNING)
+                    try {
+                        val currentVm = repository.getVm(vmId)
+                        if (currentVm != null && currentVm.isoPath != null) {
+                            if (currentVm.status == com.noxos.vm.data.model.VmStatus.RUNNING) {
+                                repository.updateStatus(vmId, com.noxos.vm.data.model.VmStatus.STOPPED)
+                            } else {
+                                repository.updateStatus(vmId, com.noxos.vm.data.model.VmStatus.RUNNING)
+                                Toast.makeText(context, "Iniciando ${currentVm.name}...", Toast.LENGTH_SHORT).show()
+                            }
                         }
+                    } catch (e: Exception) {
+                        Toast.makeText(context, "Error: ${e.message}", Toast.LENGTH_LONG).show()
                     }
                 },
                 onIsoSelected = { uriString ->
-                    repository.updateIsoPath(vmId, uriString)
+                    try {
+                        repository.updateIsoPath(vmId, uriString)
+                        Toast.makeText(context, "ISO seleccionada", Toast.LENGTH_SHORT).show()
+                    } catch (e: Exception) {
+                        Toast.makeText(context, "Error al seleccionar ISO", Toast.LENGTH_LONG).show()
+                    }
                 }
             )
         }
