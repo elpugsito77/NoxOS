@@ -2,14 +2,18 @@ package com.noxos.vm.ui.screens
 
 import android.content.Intent
 import android.net.Uri
+import android.os.Environment
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -24,11 +28,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.noxos.vm.data.model.VirtualMachine
 import com.noxos.vm.data.model.VmStatus
 import com.noxos.vm.ui.theme.*
+import java.io.File
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -111,7 +117,10 @@ fun VmDisplayScreen(
                             context.startActivity(intent)
                         },
                         onSelectIso = {
-                            isoPickerLauncher.launch("application/octet-stream")
+                            isoPickerLauncher.launch("*/*")
+                        },
+                        onIsoFileSelected = { path ->
+                            onIsoSelected?.invoke(path)
                         }
                     )
                     vm.status == VmStatus.RUNNING -> RunningVmDisplay(vm)
@@ -139,12 +148,59 @@ fun VmDisplayScreen(
     }
 }
 
+data class IsoFile(val name: String, val path: String, val sizeMb: Long)
+
+private fun scanForIsoFiles(): List<IsoFile> {
+    val results = mutableListOf<IsoFile>()
+    val downloadDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+    if (downloadDir.exists() && downloadDir.isDirectory) {
+        downloadDir.listFiles()?.forEach { file ->
+            if (file.isFile && (file.name.endsWith(".iso", ignoreCase = true) || file.name.endsWith(".img", ignoreCase = true))) {
+                results.add(IsoFile(
+                    name = file.name,
+                    path = file.absolutePath,
+                    sizeMb = file.length() / (1024 * 1024)
+                ))
+            }
+        }
+    }
+    // Also check common alternate download locations
+    val externalDir = Environment.getExternalStorageDirectory()
+    val altDirs = listOf(
+        File(externalDir, "Download"),
+        File(externalDir, "Documents")
+    )
+    for (dir in altDirs) {
+        if (dir.exists() && dir.isDirectory && dir.absolutePath != downloadDir.absolutePath) {
+            dir.listFiles()?.forEach { file ->
+                if (file.isFile && (file.name.endsWith(".iso", ignoreCase = true) || file.name.endsWith(".img", ignoreCase = true))) {
+                    if (results.none { it.path == file.absolutePath }) {
+                        results.add(IsoFile(
+                            name = file.name,
+                            path = file.absolutePath,
+                            sizeMb = file.length() / (1024 * 1024)
+                        ))
+                    }
+                }
+            }
+        }
+    }
+    return results.sortedByDescending { it.sizeMb }
+}
+
 @Composable
 private fun InstallOsDisplay(
     vm: VirtualMachine,
     onDownloadIso: () -> Unit,
-    onSelectIso: () -> Unit
+    onSelectIso: () -> Unit,
+    onIsoFileSelected: (String) -> Unit
 ) {
+    val foundIsos = remember { mutableStateOf(scanForIsoFiles()) }
+    // Re-scan when composable is resumed
+    LaunchedEffect(Unit) {
+        foundIsos.value = scanForIsoFiles()
+    }
+
     val pulseScale by rememberInfiniteTransition(label = "installPulse").animateFloat(
         initialValue = 1f,
         targetValue = 1.08f,
@@ -157,8 +213,13 @@ private fun InstallOsDisplay(
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier.padding(32.dp)
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(24.dp)
     ) {
+        Spacer(Modifier.height(8.dp))
+
         Box(contentAlignment = Alignment.Center) {
             Box(
                 modifier = Modifier
@@ -192,7 +253,7 @@ private fun InstallOsDisplay(
             }
         }
 
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(20.dp))
 
         Text(
             "Instalar sistema operativo",
@@ -200,76 +261,178 @@ private fun InstallOsDisplay(
             fontWeight = FontWeight.Bold,
             color = NoxTextPrimary
         )
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(6.dp))
         Text(
-            "Necesitas descargar la imagen ISO de\n${vm.osType.displayName} para iniciar la VM.",
+            "Descarga o selecciona la ISO de ${vm.osType.displayName}",
             color = NoxTextSecondary,
             style = MaterialTheme.typography.bodyMedium,
-            textAlign = TextAlign.Center,
-            lineHeight = 20.sp
+            textAlign = TextAlign.Center
         )
 
-        Spacer(Modifier.height(28.dp))
+        // Show found ISOs
+        if (foundIsos.value.isNotEmpty()) {
+            Spacer(Modifier.height(24.dp))
 
-        // Download ISO button (primary)
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = NoxGreen.copy(alpha = 0.08f),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Default.CheckCircle, null, tint = NoxGreen, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        "ISOs encontradas en tu dispositivo",
+                        fontSize = 13.sp,
+                        color = NoxGreen,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(12.dp))
+
+            foundIsos.value.forEach { iso ->
+                IsoFileCard(
+                    iso = iso,
+                    onClick = { onIsoFileSelected(iso.path) }
+                )
+                Spacer(Modifier.height(8.dp))
+            }
+        }
+
+        Spacer(Modifier.height(20.dp))
+
+        // Refresh button
+        OutlinedButton(
+            onClick = { foundIsos.value = scanForIsoFiles() },
+            shape = RoundedCornerShape(14.dp),
+            border = ButtonDefaults.outlinedButtonBorder.copy(
+                brush = Brush.linearGradient(listOf(NoxCyan.copy(alpha = 0.3f), NoxGreen.copy(alpha = 0.2f)))
+            ),
+            modifier = Modifier.fillMaxWidth(0.85f).height(44.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.Refresh, null, Modifier.size(18.dp), tint = NoxCyan)
+                Spacer(Modifier.width(8.dp))
+                Text("Buscar ISOs de nuevo", color = NoxTextPrimary, fontSize = 13.sp)
+            }
+        }
+
+        Spacer(Modifier.height(12.dp))
+
+        // Manual file picker
+        OutlinedButton(
+            onClick = onSelectIso,
+            shape = RoundedCornerShape(14.dp),
+            border = ButtonDefaults.outlinedButtonBorder.copy(
+                brush = Brush.linearGradient(listOf(NoxPurple.copy(alpha = 0.5f), NoxCyan.copy(alpha = 0.3f)))
+            ),
+            modifier = Modifier.fillMaxWidth(0.85f).height(44.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.FolderOpen, null, Modifier.size(18.dp), tint = NoxPurple)
+                Spacer(Modifier.width(8.dp))
+                Text("Buscar en otra carpeta", color = NoxTextPrimary, fontSize = 13.sp)
+            }
+        }
+
+        Spacer(Modifier.height(12.dp))
+
+        // Download button
         Button(
             onClick = onDownloadIso,
             colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(14.dp),
             contentPadding = PaddingValues(0.dp),
-            modifier = Modifier.fillMaxWidth(0.85f).height(52.dp)
+            modifier = Modifier.fillMaxWidth(0.85f).height(44.dp)
         ) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(
                         Brush.horizontalGradient(listOf(NoxOrange, NoxYellow)),
-                        RoundedCornerShape(16.dp)
+                        RoundedCornerShape(14.dp)
                     ),
                 contentAlignment = Alignment.Center
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.Download, null, Modifier.size(20.dp), tint = Color.White)
-                    Spacer(Modifier.width(10.dp))
-                    Text("Descargar ${vm.osType.displayName}", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    Icon(Icons.Default.Download, null, Modifier.size(18.dp), tint = Color.White)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Descargar ${vm.osType.displayName}", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 }
             }
         }
 
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(16.dp))
+    }
+}
 
-        // Select existing ISO button (secondary)
-        OutlinedButton(
-            onClick = onSelectIso,
-            shape = RoundedCornerShape(16.dp),
-            border = ButtonDefaults.outlinedButtonBorder.copy(
-                brush = Brush.linearGradient(listOf(NoxPurple.copy(alpha = 0.5f), NoxCyan.copy(alpha = 0.3f)))
-            ),
-            modifier = Modifier.fillMaxWidth(0.85f).height(48.dp)
+@Composable
+private fun IsoFileCard(iso: IsoFile, onClick: () -> Unit) {
+    val sizeText = if (iso.sizeMb >= 1024) {
+        "%.1f GB".format(iso.sizeMb / 1024f)
+    } else {
+        "${iso.sizeMb} MB"
+    }
+
+    val shape = RoundedCornerShape(16.dp)
+    Surface(
+        onClick = onClick,
+        shape = shape,
+        color = NoxCardSurface,
+        modifier = Modifier
+            .fillMaxWidth()
+            .border(
+                1.dp,
+                Brush.linearGradient(listOf(NoxPurple.copy(alpha = 0.3f), NoxCyan.copy(alpha = 0.2f))),
+                shape
+            )
+    ) {
+        Row(
+            modifier = Modifier.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.FolderOpen, null, Modifier.size(18.dp), tint = NoxPurple)
-                Spacer(Modifier.width(10.dp))
-                Text("Ya tengo la ISO", color = NoxTextPrimary, fontWeight = FontWeight.Medium, fontSize = 14.sp)
-            }
-        }
-
-        Spacer(Modifier.height(20.dp))
-
-        Surface(
-            shape = RoundedCornerShape(12.dp),
-            color = NoxPurple.copy(alpha = 0.08f)
-        ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(NoxPurple.copy(alpha = 0.12f)),
+                contentAlignment = Alignment.Center
             ) {
-                Icon(Icons.Default.Info, null, modifier = Modifier.size(16.dp), tint = NoxPurple.copy(alpha = 0.7f))
-                Spacer(Modifier.width(8.dp))
+                Icon(Icons.Default.Album, null, tint = NoxPurple, modifier = Modifier.size(24.dp))
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    "Descarga la ISO, luego seleccionala aqui",
-                    fontSize = 12.sp,
-                    color = NoxTextSecondary
+                    iso.name,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = NoxTextPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(sizeText, fontSize = 12.sp, color = NoxTextSecondary)
+            }
+            Spacer(Modifier.width(8.dp))
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = Color.Transparent,
+                modifier = Modifier.background(
+                    Brush.horizontalGradient(listOf(NoxPurple, NoxCyan)),
+                    RoundedCornerShape(10.dp)
+                )
+            ) {
+                Text(
+                    "Usar",
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 13.sp
                 )
             }
         }

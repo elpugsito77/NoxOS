@@ -23,7 +23,7 @@ data class AppUpdate(
 object UpdateChecker {
 
     private const val GITHUB_API = "https://api.github.com/repos/elpugsito77/NoxOS/releases/latest"
-    private const val CURRENT_VERSION = "1.3.0"
+    private const val CURRENT_VERSION = "1.3.1"
 
     suspend fun checkForUpdate(): AppUpdate? = withContext(Dispatchers.IO) {
         try {
