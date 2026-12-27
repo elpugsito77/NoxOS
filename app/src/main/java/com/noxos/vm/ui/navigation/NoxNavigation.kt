@@ -61,7 +61,13 @@ fun NoxNavigation(repository: VmRepository) {
                 machinesFlow = repository.machines,
                 onNewVm = { navController.navigate(Routes.CATALOG) },
                 onVmClick = { vm -> navController.navigate(Routes.vmDisplay(vm.id)) },
-                onStartVm = { vm -> repository.updateStatus(vm.id, com.noxos.vm.data.model.VmStatus.RUNNING) },
+                onStartVm = { vm ->
+                    if (vm.isoPath != null) {
+                        repository.updateStatus(vm.id, com.noxos.vm.data.model.VmStatus.RUNNING)
+                    } else {
+                        navController.navigate(Routes.vmDisplay(vm.id))
+                    }
+                },
                 onStopVm = { vm -> repository.updateStatus(vm.id, com.noxos.vm.data.model.VmStatus.STOPPED) },
                 onDeleteVm = { vm -> repository.deleteVm(vm.id) },
                 onSettings = { navController.navigate(Routes.SETTINGS) }
@@ -102,13 +108,16 @@ fun NoxNavigation(repository: VmRepository) {
                 vm = vm,
                 onBack = { navController.popBackStack() },
                 onToggleRun = {
-                    if (vm != null) {
+                    if (vm != null && vm.isoPath != null) {
                         if (vm.status == com.noxos.vm.data.model.VmStatus.RUNNING) {
                             repository.updateStatus(vmId, com.noxos.vm.data.model.VmStatus.STOPPED)
                         } else {
                             repository.updateStatus(vmId, com.noxos.vm.data.model.VmStatus.RUNNING)
                         }
                     }
+                },
+                onIsoSelected = { uriString ->
+                    repository.updateIsoPath(vmId, uriString)
                 }
             )
         }

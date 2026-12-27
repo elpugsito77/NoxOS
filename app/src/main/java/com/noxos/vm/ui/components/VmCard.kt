@@ -9,6 +9,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material3.*
@@ -37,15 +38,15 @@ fun VmCard(
     modifier: Modifier = Modifier
 ) {
     val isRunning = vm.status == VmStatus.RUNNING
-    val borderGradient = if (isRunning) {
-        Brush.linearGradient(listOf(NoxGreen.copy(alpha = 0.5f), NoxCyan.copy(alpha = 0.3f)))
-    } else {
-        Brush.linearGradient(listOf(NoxBorderLight, Color.Transparent))
+    val needsIso = vm.isoPath == null
+    val borderGradient = when {
+        isRunning -> Brush.linearGradient(listOf(NoxGreen.copy(alpha = 0.5f), NoxCyan.copy(alpha = 0.3f)))
+        needsIso -> Brush.linearGradient(listOf(NoxOrange.copy(alpha = 0.3f), NoxYellow.copy(alpha = 0.2f)))
+        else -> Brush.linearGradient(listOf(NoxBorderLight, Color.Transparent))
     }
 
     val shape = RoundedCornerShape(24.dp)
 
-    // Running glow animation
     val glowAlpha by rememberInfiniteTransition(label = "vmGlow").animateFloat(
         initialValue = if (isRunning) 0.08f else 0f,
         targetValue = if (isRunning) 0.18f else 0f,
@@ -57,16 +58,12 @@ fun VmCard(
     )
 
     Box(modifier = modifier.fillMaxWidth()) {
-        // Glow behind card when running
         if (isRunning) {
             Box(
                 modifier = Modifier
                     .matchParentSize()
                     .blur(24.dp)
-                    .background(
-                        NoxGreen.copy(alpha = glowAlpha),
-                        shape
-                    )
+                    .background(NoxGreen.copy(alpha = glowAlpha), shape)
             )
         }
 
@@ -85,7 +82,6 @@ fun VmCard(
         ) {
             Column {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    // OS Icon with glow
                     val iconColors = when (vm.osType) {
                         com.noxos.vm.data.model.OsType.WINDOWS -> listOf(
                             Color(0xFF0078D4).copy(alpha = 0.2f),
@@ -138,7 +134,11 @@ fun VmCard(
                         )
                     }
 
-                    StatusPill(status = vm.status)
+                    if (needsIso) {
+                        NeedsInstallPill()
+                    } else {
+                        StatusPill(status = vm.status)
+                    }
                 }
 
                 Spacer(Modifier.height(16.dp))
@@ -165,7 +165,27 @@ fun VmCard(
 
                     Spacer(Modifier.width(8.dp))
 
-                    if (isRunning) {
+                    if (needsIso) {
+                        // Show "Instalar OS" button
+                        Surface(
+                            onClick = onClick,
+                            shape = RoundedCornerShape(14.dp),
+                            color = Color.Transparent,
+                            modifier = Modifier.background(
+                                brush = Brush.horizontalGradient(listOf(NoxOrange, NoxYellow)),
+                                shape = RoundedCornerShape(14.dp)
+                            )
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(Icons.Default.Download, null, tint = Color.White, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Instalar OS", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                            }
+                        }
+                    } else if (isRunning) {
                         Surface(
                             onClick = onStop,
                             shape = RoundedCornerShape(14.dp),
@@ -202,6 +222,34 @@ fun VmCard(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun NeedsInstallPill() {
+    val pulseAlpha by rememberInfiniteTransition(label = "needsOs").animateFloat(
+        initialValue = 0.7f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(1200), RepeatMode.Reverse),
+        label = "needsPulse"
+    )
+    Surface(
+        shape = RoundedCornerShape(10.dp),
+        color = NoxOrange.copy(alpha = 0.12f * pulseAlpha)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(7.dp)
+                    .clip(CircleShape)
+                    .background(NoxOrange)
+            )
+            Spacer(Modifier.width(6.dp))
+            Text("Sin sistema", style = MaterialTheme.typography.labelSmall, color = NoxOrange, fontWeight = FontWeight.SemiBold)
         }
     }
 }
@@ -245,21 +293,13 @@ private fun StatusPill(status: VmStatus) {
 private fun PulsingDot(color: Color) {
     val infiniteTransition = rememberInfiniteTransition(label = "pulse")
     val alpha by infiniteTransition.animateFloat(
-        initialValue = 1f,
-        targetValue = 0.3f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1000),
-            repeatMode = RepeatMode.Reverse
-        ),
+        initialValue = 1f, targetValue = 0.3f,
+        animationSpec = infiniteRepeatable(tween(1000), RepeatMode.Reverse),
         label = "dotPulse"
     )
     val dotScale by infiniteTransition.animateFloat(
-        initialValue = 1f,
-        targetValue = 1.3f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1000),
-            repeatMode = RepeatMode.Reverse
-        ),
+        initialValue = 1f, targetValue = 1.3f,
+        animationSpec = infiniteRepeatable(tween(1000), RepeatMode.Reverse),
         label = "dotScale"
     )
     Box(
@@ -282,17 +322,8 @@ private fun SpecChip(value: String, label: String, accentColor: Color, modifier:
             modifier = Modifier.padding(vertical = 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text(
-                text = value,
-                style = MaterialTheme.typography.labelLarge,
-                color = NoxTextPrimary,
-                fontWeight = FontWeight.Bold
-            )
-            Text(
-                text = label,
-                fontSize = 10.sp,
-                color = accentColor.copy(alpha = 0.7f)
-            )
+            Text(value, style = MaterialTheme.typography.labelLarge, color = NoxTextPrimary, fontWeight = FontWeight.Bold)
+            Text(label, fontSize = 10.sp, color = accentColor.copy(alpha = 0.7f))
         }
     }
 }

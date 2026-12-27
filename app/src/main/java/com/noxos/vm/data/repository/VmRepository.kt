@@ -35,6 +35,12 @@ class VmRepository {
         _machines.update { list -> list.filter { it.id != vmId } }
     }
 
+    fun updateIsoPath(vmId: String, isoPath: String) {
+        _machines.update { list ->
+            list.map { if (it.id == vmId) it.copy(isoPath = isoPath) else it }
+        }
+    }
+
     fun getVm(vmId: String): VirtualMachine? {
         return _machines.value.find { it.id == vmId }
     }

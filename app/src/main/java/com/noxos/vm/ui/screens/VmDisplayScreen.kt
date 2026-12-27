@@ -1,8 +1,14 @@
 package com.noxos.vm.ui.screens
 
+import android.content.Intent
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -12,8 +18,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -27,11 +35,23 @@ import com.noxos.vm.ui.theme.*
 fun VmDisplayScreen(
     vm: VirtualMachine?,
     onBack: () -> Unit,
-    onToggleRun: () -> Unit
+    onToggleRun: () -> Unit,
+    onIsoSelected: ((String) -> Unit)? = null
 ) {
     if (vm == null) {
         VmNotFoundScreen(onBack = onBack)
         return
+    }
+
+    val context = LocalContext.current
+    val needsIso = vm.isoPath == null
+
+    val isoPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            onIsoSelected?.invoke(uri.toString())
+        }
     }
 
     Scaffold(
@@ -51,11 +71,13 @@ fun VmDisplayScreen(
                     }
                 },
                 actions = {
-                    IconButton(onClick = onToggleRun) {
-                        if (vm.status == VmStatus.RUNNING) {
-                            Icon(Icons.Default.Close, "Detener", tint = NoxRed)
-                        } else {
-                            Icon(Icons.Default.PlayArrow, "Iniciar", tint = NoxGreen)
+                    if (!needsIso) {
+                        IconButton(onClick = onToggleRun) {
+                            if (vm.status == VmStatus.RUNNING) {
+                                Icon(Icons.Default.Close, "Detener", tint = NoxRed)
+                            } else {
+                                Icon(Icons.Default.PlayArrow, "Iniciar", tint = NoxGreen)
+                            }
                         }
                     }
                 },
@@ -81,14 +103,22 @@ fun VmDisplayScreen(
                     .background(NoxDarkSurface),
                 contentAlignment = Alignment.Center
             ) {
-                if (vm.status == VmStatus.RUNNING) {
-                    RunningVmDisplay(vm)
-                } else {
-                    StoppedVmDisplay(onToggleRun)
+                when {
+                    needsIso -> InstallOsDisplay(
+                        vm = vm,
+                        onDownloadIso = {
+                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(vm.osType.downloadUrl))
+                            context.startActivity(intent)
+                        },
+                        onSelectIso = {
+                            isoPickerLauncher.launch("application/octet-stream")
+                        }
+                    )
+                    vm.status == VmStatus.RUNNING -> RunningVmDisplay(vm)
+                    else -> StoppedVmDisplay(onToggleRun)
                 }
             }
 
-            // Bottom info bar
             Surface(
                 color = NoxDarkSurface,
                 modifier = Modifier.fillMaxWidth()
@@ -104,6 +134,143 @@ fun VmDisplayScreen(
                     InfoChip("${vm.cpuCores}", "CPU", NoxPink)
                     InfoChip(vm.osType.displayName, "OS", NoxGreen)
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun InstallOsDisplay(
+    vm: VirtualMachine,
+    onDownloadIso: () -> Unit,
+    onSelectIso: () -> Unit
+) {
+    val pulseScale by rememberInfiniteTransition(label = "installPulse").animateFloat(
+        initialValue = 1f,
+        targetValue = 1.08f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(2000, easing = CubicBezierEasing(0.65f, 0f, 0.35f, 1f)),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "installScale"
+    )
+
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier.padding(32.dp)
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Box(
+                modifier = Modifier
+                    .size(90.dp)
+                    .blur(24.dp)
+                    .background(
+                        Brush.radialGradient(
+                            listOf(NoxOrange.copy(alpha = 0.3f), Color.Transparent)
+                        ),
+                        CircleShape
+                    )
+            )
+            Box(
+                modifier = Modifier
+                    .size(80.dp)
+                    .scale(pulseScale)
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(
+                        Brush.linearGradient(
+                            listOf(NoxOrange.copy(alpha = 0.15f), NoxYellow.copy(alpha = 0.08f))
+                        )
+                    )
+                    .border(
+                        1.dp,
+                        Brush.linearGradient(listOf(NoxOrange.copy(alpha = 0.4f), NoxYellow.copy(alpha = 0.2f))),
+                        RoundedCornerShape(24.dp)
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(vm.osType.iconEmoji, fontSize = 40.sp)
+            }
+        }
+
+        Spacer(Modifier.height(24.dp))
+
+        Text(
+            "Instalar sistema operativo",
+            fontSize = 20.sp,
+            fontWeight = FontWeight.Bold,
+            color = NoxTextPrimary
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            "Necesitas descargar la imagen ISO de\n${vm.osType.displayName} para iniciar la VM.",
+            color = NoxTextSecondary,
+            style = MaterialTheme.typography.bodyMedium,
+            textAlign = TextAlign.Center,
+            lineHeight = 20.sp
+        )
+
+        Spacer(Modifier.height(28.dp))
+
+        // Download ISO button (primary)
+        Button(
+            onClick = onDownloadIso,
+            colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
+            shape = RoundedCornerShape(16.dp),
+            contentPadding = PaddingValues(0.dp),
+            modifier = Modifier.fillMaxWidth(0.85f).height(52.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.horizontalGradient(listOf(NoxOrange, NoxYellow)),
+                        RoundedCornerShape(16.dp)
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.Download, null, Modifier.size(20.dp), tint = Color.White)
+                    Spacer(Modifier.width(10.dp))
+                    Text("Descargar ${vm.osType.displayName}", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                }
+            }
+        }
+
+        Spacer(Modifier.height(14.dp))
+
+        // Select existing ISO button (secondary)
+        OutlinedButton(
+            onClick = onSelectIso,
+            shape = RoundedCornerShape(16.dp),
+            border = ButtonDefaults.outlinedButtonBorder.copy(
+                brush = Brush.linearGradient(listOf(NoxPurple.copy(alpha = 0.5f), NoxCyan.copy(alpha = 0.3f)))
+            ),
+            modifier = Modifier.fillMaxWidth(0.85f).height(48.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.FolderOpen, null, Modifier.size(18.dp), tint = NoxPurple)
+                Spacer(Modifier.width(10.dp))
+                Text("Ya tengo la ISO", color = NoxTextPrimary, fontWeight = FontWeight.Medium, fontSize = 14.sp)
+            }
+        }
+
+        Spacer(Modifier.height(20.dp))
+
+        Surface(
+            shape = RoundedCornerShape(12.dp),
+            color = NoxPurple.copy(alpha = 0.08f)
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Default.Info, null, modifier = Modifier.size(16.dp), tint = NoxPurple.copy(alpha = 0.7f))
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    "Descarga la ISO, luego seleccionala aqui",
+                    fontSize = 12.sp,
+                    color = NoxTextSecondary
+                )
             }
         }
     }
