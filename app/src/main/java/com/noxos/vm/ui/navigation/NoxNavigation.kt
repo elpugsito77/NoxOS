@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.compose.animation.*
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -92,17 +94,20 @@ fun NoxNavigation(repository: VmRepository) {
             route = Routes.VM_DISPLAY,
             arguments = listOf(navArgument("vmId") { type = NavType.StringType })
         ) { backStackEntry ->
-            val vmId = backStackEntry.arguments?.getString("vmId") ?: return@composable
-            val vm = repository.getVm(vmId) ?: return@composable
+            val vmId = backStackEntry.arguments?.getString("vmId") ?: ""
+            val machines by repository.machines.collectAsState()
+            val vm = machines.find { it.id == vmId }
 
             VmDisplayScreen(
                 vm = vm,
                 onBack = { navController.popBackStack() },
                 onToggleRun = {
-                    if (vm.status == com.noxos.vm.data.model.VmStatus.RUNNING) {
-                        repository.updateStatus(vmId, com.noxos.vm.data.model.VmStatus.STOPPED)
-                    } else {
-                        repository.updateStatus(vmId, com.noxos.vm.data.model.VmStatus.RUNNING)
+                    if (vm != null) {
+                        if (vm.status == com.noxos.vm.data.model.VmStatus.RUNNING) {
+                            repository.updateStatus(vmId, com.noxos.vm.data.model.VmStatus.STOPPED)
+                        } else {
+                            repository.updateStatus(vmId, com.noxos.vm.data.model.VmStatus.RUNNING)
+                        }
                     }
                 }
             )

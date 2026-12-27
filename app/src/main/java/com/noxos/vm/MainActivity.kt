@@ -116,9 +116,7 @@ class MainActivity : ComponentActivity() {
                                     Spacer(Modifier.height(24.dp))
                                     Button(
                                         onClick = {
-                                            scope.launch {
-                                                UpdateChecker.downloadUpdate(this@MainActivity, update)
-                                            }
+                                            UpdateChecker.downloadAndInstall(this@MainActivity, update)
                                             availableUpdate = null
                                         },
                                         modifier = Modifier

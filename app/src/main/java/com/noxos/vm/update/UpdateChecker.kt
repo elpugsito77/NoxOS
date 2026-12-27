@@ -1,16 +1,18 @@
 package com.noxos.vm.update
 
 import android.app.DownloadManager
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.net.Uri
+import android.os.Build
 import android.os.Environment
+import android.widget.Toast
 import androidx.core.content.FileProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.json.JSONArray
 import java.io.File
-import java.net.URL
 
 data class AppUpdate(
     val versionName: String,
@@ -21,11 +23,11 @@ data class AppUpdate(
 object UpdateChecker {
 
     private const val GITHUB_API = "https://api.github.com/repos/elpugsito77/NoxOS/releases/latest"
-    private const val CURRENT_VERSION = "1.2.0"
+    private const val CURRENT_VERSION = "1.2.1"
 
     suspend fun checkForUpdate(): AppUpdate? = withContext(Dispatchers.IO) {
         try {
-            val response = URL(GITHUB_API).readText()
+            val response = java.net.URL(GITHUB_API).readText()
             val json = org.json.JSONObject(response)
             val latestVersion = json.getString("tag_name").removePrefix("v")
             if (isNewerVersion(latestVersion, CURRENT_VERSION)) {
@@ -51,19 +53,89 @@ object UpdateChecker {
         }
     }
 
-    fun downloadUpdate(context: Context, update: AppUpdate) {
+    fun downloadAndInstall(context: Context, update: AppUpdate) {
+        val fileName = "NoxOS-${update.versionName}.apk"
+
+        // Delete old file if exists
+        val oldFile = File(
+            Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
+            fileName
+        )
+        if (oldFile.exists()) oldFile.delete()
+
         val request = DownloadManager.Request(Uri.parse(update.downloadUrl))
             .setTitle("NoxOS ${update.versionName}")
             .setDescription("Descargando actualizacion...")
             .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-            .setDestinationInExternalPublicDir(
-                Environment.DIRECTORY_DOWNLOADS,
-                "NoxOS-${update.versionName}.apk"
-            )
+            .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName)
             .setMimeType("application/vnd.android.package-archive")
 
         val dm = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-        dm.enqueue(request)
+        val downloadId = dm.enqueue(request)
+
+        Toast.makeText(context, "Descargando NoxOS ${update.versionName}...", Toast.LENGTH_LONG).show()
+
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(ctx: Context, intent: Intent) {
+                val id = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1)
+                if (id == downloadId) {
+                    try {
+                        ctx.unregisterReceiver(this)
+                    } catch (_: Exception) {}
+                    installApk(ctx, fileName)
+                }
+            }
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            context.registerReceiver(
+                receiver,
+                IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE),
+                Context.RECEIVER_EXPORTED
+            )
+        } else {
+            context.registerReceiver(
+                receiver,
+                IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE)
+            )
+        }
+    }
+
+    private fun installApk(context: Context, fileName: String) {
+        try {
+            val file = File(
+                Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
+                fileName
+            )
+            if (!file.exists()) {
+                Toast.makeText(context, "Error: archivo no encontrado", Toast.LENGTH_SHORT).show()
+                return
+            }
+
+            val uri = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+            } else {
+                Uri.fromFile(file)
+            }
+
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, "application/vnd.android.package-archive")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(intent)
+        } catch (e: Exception) {
+            // Fallback: open in browser
+            try {
+                val browserIntent = Intent(Intent.ACTION_VIEW, Uri.parse(
+                    "https://github.com/elpugsito77/NoxOS/releases/latest"
+                ))
+                browserIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                context.startActivity(browserIntent)
+            } catch (_: Exception) {
+                Toast.makeText(context, "Revisa la carpeta Descargas", Toast.LENGTH_LONG).show()
+            }
+        }
     }
 
     private fun isNewerVersion(latest: String, current: String): Boolean {
