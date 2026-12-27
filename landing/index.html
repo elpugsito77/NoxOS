@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NoxOS — Tu PC virtual de bolsillo</title>
+    <meta name="description" content="Corre Windows, Kali Linux y Ubuntu directamente en tu Android. Gratis, sin root, con QEMU.">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <style>
+        *{margin:0;padding:0;box-sizing:border-box}
+        :root{
+            --nox-black:#08080F;
+            --nox-dark:#0E0E1B;
+            --nox-card:#1A1A35;
+            --nox-purple:#8B5CF6;
+            --nox-purple-light:#A78BFA;
+            --nox-cyan:#22D3EE;
+            --nox-pink:#EC4899;
+            --nox-green:#34D399;
+            --nox-text:#F8FAFC;
+            --nox-text2:#94A3B8;
+            --nox-text3:#64748B;
+            --nox-border:rgba(255,255,255,0.06);
+        }
+        html{scroll-behavior:smooth}
+        body{font-family:'Inter',system-ui,-apple-system,sans-serif;background:var(--nox-black);color:var(--nox-text);overflow-x:hidden}
+        a{text-decoration:none;color:inherit}
+
+        /* Animated bg */
+        .bg-glow{position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:0}
+        .bg-glow .orb{position:absolute;border-radius:50%;filter:blur(120px);animation:float 20s ease-in-out infinite}
+        .bg-glow .orb1{width:600px;height:600px;background:rgba(139,92,246,0.12);top:-200px;left:-100px}
+        .bg-glow .orb2{width:500px;height:500px;background:rgba(34,211,238,0.07);bottom:-150px;right:-100px;animation-delay:-7s}
+        .bg-glow .orb3{width:400px;height:400px;background:rgba(236,72,153,0.06);top:40%;left:50%;animation-delay:-13s}
+        @keyframes float{0%,100%{transform:translate(0,0)}33%{transform:translate(30px,-40px)}66%{transform:translate(-20px,30px)}}
+
+        .container{max-width:1100px;margin:0 auto;padding:0 24px;position:relative;z-index:1}
+
+        /* Nav */
+        nav{position:fixed;top:0;left:0;right:0;z-index:100;padding:16px 0;backdrop-filter:blur(20px);background:rgba(8,8,15,0.7);border-bottom:1px solid var(--nox-border)}
+        nav .inner{max-width:1100px;margin:0 auto;padding:0 24px;display:flex;align-items:center;justify-content:space-between}
+        .logo{font-size:24px;font-weight:800;background:linear-gradient(135deg,var(--nox-purple),var(--nox-cyan));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+        nav ul{list-style:none;display:flex;gap:32px}
+        nav li a{color:var(--nox-text2);font-size:14px;font-weight:500;transition:color .2s}
+        nav li a:hover{color:var(--nox-text)}
+        .nav-cta{background:linear-gradient(135deg,var(--nox-purple),var(--nox-pink));color:#fff;padding:10px 24px;border-radius:12px;font-weight:600;font-size:14px;transition:transform .2s,box-shadow .2s}
+        .nav-cta:hover{transform:translateY(-1px);box-shadow:0 8px 30px rgba(139,92,246,0.3)}
+
+        /* Hero */
+        .hero{padding:160px 0 100px;text-align:center}
+        .hero-badge{display:inline-flex;align-items:center;gap:8px;background:rgba(139,92,246,0.1);border:1px solid rgba(139,92,246,0.2);border-radius:100px;padding:8px 20px;font-size:13px;color:var(--nox-purple-light);margin-bottom:28px}
+        .hero-badge .dot{width:8px;height:8px;background:var(--nox-green);border-radius:50%;animation:pulse 2s infinite}
+        @keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+        .hero h1{font-size:clamp(40px,7vw,72px);font-weight:900;line-height:1.05;margin-bottom:20px;letter-spacing:-2px}
+        .hero h1 .grad{background:linear-gradient(135deg,var(--nox-purple),var(--nox-cyan),var(--nox-pink));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+        .hero p{font-size:clamp(16px,2vw,20px);color:var(--nox-text2);max-width:600px;margin:0 auto 40px;line-height:1.6}
+        .hero-btns{display:flex;gap:16px;justify-content:center;flex-wrap:wrap}
+        .btn-primary{background:linear-gradient(135deg,var(--nox-purple),var(--nox-pink));color:#fff;padding:16px 36px;border-radius:16px;font-weight:700;font-size:17px;border:none;cursor:pointer;transition:transform .2s,box-shadow .2s;display:inline-flex;align-items:center;gap:10px}
+        .btn-primary:hover{transform:translateY(-2px);box-shadow:0 12px 40px rgba(139,92,246,0.35)}
+        .btn-secondary{background:rgba(255,255,255,0.05);color:var(--nox-text);padding:16px 36px;border-radius:16px;font-weight:600;font-size:17px;border:1px solid var(--nox-border);cursor:pointer;transition:background .2s}
+        .btn-secondary:hover{background:rgba(255,255,255,0.08)}
+
+        /* Phone mockup */
+        .phone-wrap{margin:80px auto 0;max-width:320px;position:relative}
+        .phone{background:var(--nox-dark);border-radius:40px;border:2px solid rgba(255,255,255,0.08);padding:12px;box-shadow:0 40px 100px rgba(139,92,246,0.15),0 0 0 1px rgba(255,255,255,0.03)}
+        .phone-screen{background:var(--nox-black);border-radius:30px;overflow:hidden;aspect-ratio:9/19}
+        .phone-notch{width:120px;height:28px;background:var(--nox-dark);border-radius:0 0 16px 16px;margin:0 auto}
+        .phone-content{padding:20px 16px}
+        .phone-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
+        .phone-title{font-size:22px;font-weight:800;background:linear-gradient(135deg,var(--nox-purple),var(--nox-cyan));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+        .phone-sub{font-size:11px;color:var(--nox-text3)}
+        .phone-vm{background:var(--nox-card);border-radius:16px;padding:14px;margin-bottom:10px;border:1px solid var(--nox-border)}
+        .phone-vm-top{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+        .phone-vm-icon{width:36px;height:36px;border-radius:10px;background:rgba(139,92,246,0.15);display:flex;align-items:center;justify-content:center;font-size:18px}
+        .phone-vm-name{font-size:13px;font-weight:600}
+        .phone-vm-os{font-size:10px;color:var(--nox-text3)}
+        .phone-vm-status{margin-left:auto;font-size:9px;padding:3px 8px;border-radius:6px;font-weight:600}
+        .status-active{background:rgba(52,211,153,0.12);color:var(--nox-green)}
+        .status-off{background:rgba(100,116,139,0.12);color:var(--nox-text3)}
+        .phone-vm-specs{display:flex;gap:6px}
+        .phone-vm-spec{flex:1;background:rgba(255,255,255,0.03);border-radius:8px;padding:6px;text-align:center}
+        .phone-vm-spec strong{font-size:11px;display:block;color:var(--nox-text)}
+        .phone-vm-spec span{font-size:8px;color:var(--nox-text3)}
+
+        /* Features */
+        .features{padding:120px 0}
+        .section-label{text-transform:uppercase;letter-spacing:3px;font-size:13px;color:var(--nox-purple-light);font-weight:600;text-align:center;margin-bottom:16px}
+        .section-title{font-size:clamp(28px,4vw,44px);font-weight:800;text-align:center;margin-bottom:16px;letter-spacing:-1px}
+        .section-desc{color:var(--nox-text2);text-align:center;max-width:560px;margin:0 auto 60px;line-height:1.6}
+        .features-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:20px}
+        .feature-card{background:var(--nox-card);border:1px solid var(--nox-border);border-radius:24px;padding:32px;transition:transform .3s,border-color .3s}
+        .feature-card:hover{transform:translateY(-4px);border-color:rgba(139,92,246,0.3)}
+        .feature-icon{width:52px;height:52px;border-radius:16px;display:flex;align-items:center;justify-content:center;font-size:24px;margin-bottom:20px}
+        .feature-card h3{font-size:18px;font-weight:700;margin-bottom:8px}
+        .feature-card p{font-size:14px;color:var(--nox-text2);line-height:1.6}
+
+        /* OS Section */
+        .os-section{padding:120px 0}
+        .os-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:20px;margin-top:60px}
+        .os-card{border-radius:24px;padding:32px;border:1px solid var(--nox-border);transition:transform .3s}
+        .os-card:hover{transform:translateY(-4px)}
+        .os-card.windows{background:linear-gradient(135deg,rgba(0,120,212,0.1),rgba(0,188,242,0.05))}
+        .os-card.kali{background:linear-gradient(135deg,rgba(139,92,246,0.1),rgba(236,72,153,0.05))}
+        .os-card.ubuntu{background:linear-gradient(135deg,rgba(251,146,60,0.1),rgba(239,68,68,0.05))}
+        .os-card .os-emoji{font-size:48px;margin-bottom:16px}
+        .os-card h3{font-size:22px;font-weight:700;margin-bottom:8px}
+        .os-card p{font-size:14px;color:var(--nox-text2);line-height:1.6;margin-bottom:16px}
+        .os-specs{display:flex;gap:8px;flex-wrap:wrap}
+        .os-spec{background:rgba(255,255,255,0.05);padding:6px 14px;border-radius:8px;font-size:12px;color:var(--nox-text2)}
+
+        /* Limits */
+        .limits{padding:120px 0}
+        .limits-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:20px}
+        .limit-card{background:var(--nox-card);border:1px solid var(--nox-border);border-radius:20px;padding:28px}
+        .limit-card h3{font-size:16px;font-weight:600;margin-bottom:8px;display:flex;align-items:center;gap:10px}
+        .limit-card p{font-size:14px;color:var(--nox-text2);line-height:1.6}
+
+        /* CTA */
+        .cta-section{padding:120px 0;text-align:center}
+        .cta-box{background:linear-gradient(135deg,rgba(139,92,246,0.12),rgba(236,72,153,0.08));border:1px solid rgba(139,92,246,0.2);border-radius:32px;padding:60px 40px}
+        .cta-box h2{font-size:clamp(28px,4vw,40px);font-weight:800;margin-bottom:16px}
+        .cta-box p{color:var(--nox-text2);margin-bottom:32px;font-size:17px}
+
+        /* Footer */
+        footer{border-top:1px solid var(--nox-border);padding:40px 0;text-align:center}
+        footer p{color:var(--nox-text3);font-size:13px}
+        footer a{color:var(--nox-purple-light)}
+
+        @media(max-width:768px){
+            nav ul{display:none}
+            .hero{padding:120px 0 60px}
+            .features-grid,.os-cards,.limits-grid{grid-template-columns:1fr}
+        }
+    </style>
+</head>
+<body>
+    <div class="bg-glow">
+        <div class="orb orb1"></div>
+        <div class="orb orb2"></div>
+        <div class="orb orb3"></div>
+    </div>
+
+    <nav>
+        <div class="inner">
+            <span class="logo">NoxOS</span>
+            <ul>
+                <li><a href="#features">Funciones</a></li>
+                <li><a href="#systems">Sistemas</a></li>
+                <li><a href="#limits">Limitantes</a></li>
+                <li><a href="#tips">Consejos</a></li>
+            </ul>
+            <a href="#download" class="nav-cta">Descargar APK</a>
+        </div>
+    </nav>
+
+    <section class="hero">
+        <div class="container">
+            <div class="hero-badge">
+                <span class="dot"></span>
+                v1.0 — Disponible ahora
+            </div>
+            <h1>Tu <span class="grad">PC virtual</span><br>de bolsillo</h1>
+            <p>Corre Windows, Kali Linux y Ubuntu directamente en tu Android. Sin root, sin cables, sin complicaciones. Solo instala y listo.</p>
+            <div class="hero-btns">
+                <a href="#download" class="btn-primary">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                    Descargar para Android
+                </a>
+                <a href="https://github.com/elpugsito77/NoxOS" class="btn-secondary" target="_blank">Ver en GitHub</a>
+            </div>
+
+            <div class="phone-wrap">
+                <div class="phone">
+                    <div class="phone-screen">
+                        <div class="phone-notch"></div>
+                        <div class="phone-content">
+                            <div class="phone-header">
+                                <div>
+                                    <div class="phone-title">NoxOS</div>
+                                    <div class="phone-sub">Tu PC virtual de bolsillo</div>
+                                </div>
+                            </div>
+                            <div class="phone-vm">
+                                <div class="phone-vm-top">
+                                    <div class="phone-vm-icon">&#x1FA9F;</div>
+                                    <div>
+                                        <div class="phone-vm-name">Mi Windows</div>
+                                        <div class="phone-vm-os">Windows</div>
+                                    </div>
+                                    <div class="phone-vm-status status-active">Activa</div>
+                                </div>
+                                <div class="phone-vm-specs">
+                                    <div class="phone-vm-spec"><strong>2048 MB</strong><span>RAM</span></div>
+                                    <div class="phone-vm-spec"><strong>32 GB</strong><span>Disco</span></div>
+                                    <div class="phone-vm-spec"><strong>2 cores</strong><span>CPU</span></div>
+                                </div>
+                            </div>
+                            <div class="phone-vm">
+                                <div class="phone-vm-top">
+                                    <div class="phone-vm-icon" style="background:rgba(236,72,153,0.15)">&#x1F409;</div>
+                                    <div>
+                                        <div class="phone-vm-name">Kali Hacking</div>
+                                        <div class="phone-vm-os">Kali Linux</div>
+                                    </div>
+                                    <div class="phone-vm-status status-off">Apagada</div>
+                                </div>
+                                <div class="phone-vm-specs">
+                                    <div class="phone-vm-spec"><strong>1024 MB</strong><span>RAM</span></div>
+                                    <div class="phone-vm-spec"><strong>16 GB</strong><span>Disco</span></div>
+                                    <div class="phone-vm-spec"><strong>2 cores</strong><span>CPU</span></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="features" id="features">
+        <div class="container">
+            <div class="section-label">Funciones</div>
+            <h2 class="section-title">Todo lo que necesitas</h2>
+            <p class="section-desc">NoxOS convierte tu Android en una estacion de trabajo completa con maquinas virtuales reales.</p>
+            <div class="features-grid">
+                <div class="feature-card">
+                    <div class="feature-icon" style="background:rgba(139,92,246,0.12)">&#x1F680;</div>
+                    <h3>Un toque para empezar</h3>
+                    <p>Elige tu sistema, ajusta la config y listo. NoxOS descarga todo automaticamente desde las paginas oficiales.</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon" style="background:rgba(34,211,238,0.12)">&#x2699;&#xFE0F;</div>
+                    <h3>Config automatica</h3>
+                    <p>Presets optimizados para cada sistema. RAM, disco y CPU ajustados para el mejor rendimiento en tu dispositivo.</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon" style="background:rgba(236,72,153,0.12)">&#x1F5A5;&#xFE0F;</div>
+                    <h3>Pantalla completa</h3>
+                    <p>Display VNC integrado con controles tactiles, teclado virtual y soporte para rotacion de pantalla.</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon" style="background:rgba(52,211,153,0.12)">&#x1F512;</div>
+                    <h3>Sin root necesario</h3>
+                    <p>Funciona en cualquier Android 8+ sin necesidad de rootear tu dispositivo ni desbloquear el bootloader.</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon" style="background:rgba(251,146,60,0.12)">&#x1F4E6;</div>
+                    <h3>Motor QEMU</h3>
+                    <p>Basado en QEMU, el emulador de codigo abierto mas potente. Emulacion completa de hardware x86 en ARM.</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon" style="background:rgba(139,92,246,0.12)">&#x1F310;</div>
+                    <h3>100% gratis</h3>
+                    <p>Codigo abierto bajo licencia GPL. Sin anuncios, sin suscripciones, sin limites artificiales.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="os-section" id="systems">
+        <div class="container">
+            <div class="section-label">Sistemas operativos</div>
+            <h2 class="section-title">Elige tu sistema</h2>
+            <p class="section-desc">Tres sistemas listos para correr. Descarga directa desde las paginas oficiales.</p>
+            <div class="os-cards">
+                <div class="os-card windows">
+                    <div class="os-emoji">&#x1FA9F;</div>
+                    <h3>Windows</h3>
+                    <p>Escritorio completo de Windows 10/11. Apps de PC, gaming ligero, Office y todo lo que necesites. Funciona sin activar (con marca de agua).</p>
+                    <div class="os-specs">
+                        <span class="os-spec">2 GB RAM min</span>
+                        <span class="os-spec">32 GB disco</span>
+                        <span class="os-spec">2 CPU cores</span>
+                    </div>
+                </div>
+                <div class="os-card kali">
+                    <div class="os-emoji">&#x1F409;</div>
+                    <h3>Kali Linux</h3>
+                    <p>La distribucion de seguridad mas completa. 600+ herramientas de pentesting, analisis de redes y seguridad informatica.</p>
+                    <div class="os-specs">
+                        <span class="os-spec">1 GB RAM min</span>
+                        <span class="os-spec">16 GB disco</span>
+                        <span class="os-spec">2 CPU cores</span>
+                    </div>
+                </div>
+                <div class="os-card ubuntu">
+                    <div class="os-emoji">&#x1F427;</div>
+                    <h3>Ubuntu</h3>
+                    <p>Linux facil de usar para desarrollo y uso diario. Terminal completa, IDE, navegador y todo el ecosistema de Linux.</p>
+                    <div class="os-specs">
+                        <span class="os-spec">1 GB RAM min</span>
+                        <span class="os-spec">16 GB disco</span>
+                        <span class="os-spec">2 CPU cores</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="limits" id="limits">
+        <div class="container">
+            <div class="section-label">Importante saber</div>
+            <h2 class="section-title">Limitantes y consejos</h2>
+            <p class="section-desc">Para que tengas la mejor experiencia, ten en cuenta lo siguiente.</p>
+            <div class="limits-grid">
+                <div class="limit-card">
+                    <h3>&#x26A0;&#xFE0F; Rendimiento</h3>
+                    <p>QEMU emula hardware x86 en ARM, lo que es lento. No esperes velocidad nativa. Ideal para tareas ligeras, no para gaming pesado.</p>
+                </div>
+                <div class="limit-card">
+                    <h3>&#x1F4F1; Dispositivo recomendado</h3>
+                    <p>Minimo 4 GB RAM en el dispositivo (6-8 GB ideal). Procesador Snapdragon 600+ o equivalente. Almacenamiento libre de al menos 20 GB.</p>
+                </div>
+                <div class="limit-card">
+                    <h3>&#x1F50B; Bateria</h3>
+                    <p>La emulacion consume mucha bateria. Recomendamos conectar el cargador cuando uses una VM por tiempo prolongado.</p>
+                </div>
+                <div class="limit-card">
+                    <h3>&#x1FA9F; Licencia de Windows</h3>
+                    <p>Windows funciona sin activar (con marca de agua). La clave de activacion la consigue cada usuario por su cuenta. NoxOS no incluye licencias.</p>
+                </div>
+                <div class="limit-card">
+                    <h3>&#x1F4E1; Internet</h3>
+                    <p>Necesitas internet para descargar las ISOs (2-5 GB). Despues de eso, las VMs funcionan offline. WiFi recomendado para la descarga.</p>
+                </div>
+                <div class="limit-card">
+                    <h3>&#x1F525; Temperatura</h3>
+                    <p>El dispositivo se puede calentar durante uso intensivo. Es normal. Si se calienta mucho, pausa la VM y deja enfriar.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="features" id="tips">
+        <div class="container">
+            <div class="section-label">Consejos</div>
+            <h2 class="section-title">Mejor manera de usarlo</h2>
+            <p class="section-desc">Sigue estos consejos para sacarle el maximo provecho a NoxOS.</p>
+            <div class="features-grid">
+                <div class="feature-card">
+                    <div class="feature-icon" style="background:rgba(52,211,153,0.12)">&#x2705;</div>
+                    <h3>Empieza con Ubuntu</h3>
+                    <p>Ubuntu es el mas ligero y rapido. Perfecto para tu primera VM y para aprender como funciona la emulacion.</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon" style="background:rgba(34,211,238,0.12)">&#x1F4BE;</div>
+                    <h3>Usa almacenamiento externo</h3>
+                    <p>Si tu dispositivo soporta microSD, guarda las ISOs y discos virtuales ahi para no llenar tu almacenamiento interno.</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon" style="background:rgba(139,92,246,0.12)">&#x1F3AE;</div>
+                    <h3>Tablet es mejor</h3>
+                    <p>En una tablet tienes mas pantalla, mas RAM y mejor experiencia. Conecta teclado y mouse Bluetooth para sentirte en una PC real.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="cta-section" id="download">
+        <div class="container">
+            <div class="cta-box">
+                <h2>Descarga NoxOS gratis</h2>
+                <p>Disponible para Android 8.0+. Sin root, sin pagos, sin limites.</p>
+                <a href="https://github.com/elpugsito77/NoxOS/releases" class="btn-primary" style="font-size:19px;padding:18px 44px">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                    Descargar APK para Android
+                </a>
+                <p style="margin-top:20px;font-size:13px;color:var(--nox-text3)">v1.0.0 &bull; ~15 MB &bull; Android 8.0+</p>
+            </div>
+        </div>
+    </section>
+
+    <footer>
+        <div class="container">
+            <p>NoxOS &copy; 2026 &mdash; Codigo abierto bajo <a href="https://github.com/elpugsito77/NoxOS" target="_blank">licencia GPL</a>. Hecho con QEMU.</p>
+        </div>
+    </footer>
+</body>
+</html>
