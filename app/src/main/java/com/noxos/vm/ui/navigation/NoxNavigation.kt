@@ -1,6 +1,10 @@
 package com.noxos.vm.ui.navigation
 
+import android.content.Context
+import androidx.compose.animation.*
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -11,6 +15,7 @@ import com.noxos.vm.data.repository.VmRepository
 import com.noxos.vm.ui.screens.*
 
 object Routes {
+    const val ONBOARDING = "onboarding"
     const val HOME = "home"
     const val CATALOG = "catalog"
     const val VM_CONFIG = "vm_config/{osType}"
@@ -24,8 +29,30 @@ object Routes {
 @Composable
 fun NoxNavigation(repository: VmRepository) {
     val navController = rememberNavController()
+    val context = LocalContext.current
+    val prefs = context.getSharedPreferences("noxos", Context.MODE_PRIVATE)
+    val hasSeenOnboarding = prefs.getBoolean("onboarding_done", false)
 
-    NavHost(navController = navController, startDestination = Routes.HOME) {
+    val startDest = if (hasSeenOnboarding) Routes.HOME else Routes.ONBOARDING
+
+    NavHost(
+        navController = navController,
+        startDestination = startDest,
+        enterTransition = { fadeIn(tween(300)) + slideInHorizontally(tween(300)) { it / 4 } },
+        exitTransition = { fadeOut(tween(200)) },
+        popEnterTransition = { fadeIn(tween(300)) + slideInHorizontally(tween(300)) { -it / 4 } },
+        popExitTransition = { fadeOut(tween(200)) + slideOutHorizontally(tween(200)) { it / 4 } }
+    ) {
+        composable(Routes.ONBOARDING) {
+            OnboardingScreen(
+                onFinish = {
+                    prefs.edit().putBoolean("onboarding_done", true).apply()
+                    navController.navigate(Routes.HOME) {
+                        popUpTo(Routes.ONBOARDING) { inclusive = true }
+                    }
+                }
+            )
+        }
 
         composable(Routes.HOME) {
             HomeScreen(

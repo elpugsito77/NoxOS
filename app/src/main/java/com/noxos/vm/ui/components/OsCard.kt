@@ -1,17 +1,22 @@
 package com.noxos.vm.ui.components
 
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowForward
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -40,6 +45,17 @@ fun OsCard(
 
     val shape = RoundedCornerShape(24.dp)
 
+    // Subtle icon pulse
+    val iconPulse by rememberInfiniteTransition(label = "osPulse").animateFloat(
+        initialValue = 1f,
+        targetValue = 1.06f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(2500, easing = CubicBezierEasing(0.65f, 0f, 0.35f, 1f)),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "iconPulse"
+    )
+
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -52,14 +68,27 @@ fun OsCard(
             .padding(20.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                modifier = Modifier
-                    .size(60.dp)
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(NoxElevated.copy(alpha = 0.5f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(osType.iconEmoji, fontSize = 32.sp)
+            // Icon with glow
+            Box(contentAlignment = Alignment.Center) {
+                Box(
+                    modifier = Modifier
+                        .size(60.dp)
+                        .blur(16.dp)
+                        .background(
+                            accentColor.copy(alpha = 0.15f),
+                            RoundedCornerShape(18.dp)
+                        )
+                )
+                Box(
+                    modifier = Modifier
+                        .size(60.dp)
+                        .scale(iconPulse)
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(NoxElevated.copy(alpha = 0.5f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(osType.iconEmoji, fontSize = 32.sp)
+                }
             }
 
             Spacer(Modifier.width(16.dp))
@@ -88,6 +117,16 @@ fun OsCard(
 
             Spacer(Modifier.width(8.dp))
 
+            // Animated arrow button
+            val arrowPulse by rememberInfiniteTransition(label = "arrow").animateFloat(
+                initialValue = 0f,
+                targetValue = 4f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(1500, easing = CubicBezierEasing(0.65f, 0f, 0.35f, 1f)),
+                    repeatMode = RepeatMode.Reverse
+                ),
+                label = "arrowMove"
+            )
             Surface(
                 shape = RoundedCornerShape(14.dp),
                 color = accentColor.copy(alpha = 0.15f),
@@ -98,7 +137,9 @@ fun OsCard(
                         Icons.Rounded.ArrowForward,
                         "Instalar",
                         tint = accentColor,
-                        modifier = Modifier.size(22.dp)
+                        modifier = Modifier
+                            .size(22.dp)
+                            .offset(x = arrowPulse.dp)
                     )
                 }
             }

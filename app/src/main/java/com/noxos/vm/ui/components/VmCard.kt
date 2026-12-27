@@ -15,7 +15,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -43,130 +45,159 @@ fun VmCard(
 
     val shape = RoundedCornerShape(24.dp)
 
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(
-                brush = Brush.verticalGradient(
-                    listOf(NoxCardSurface, NoxCardSurface.copy(alpha = 0.85f))
-                )
+    // Running glow animation
+    val glowAlpha by rememberInfiniteTransition(label = "vmGlow").animateFloat(
+        initialValue = if (isRunning) 0.08f else 0f,
+        targetValue = if (isRunning) 0.18f else 0f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(2000, easing = CubicBezierEasing(0.65f, 0f, 0.35f, 1f)),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "vmGlowAlpha"
+    )
+
+    Box(modifier = modifier.fillMaxWidth()) {
+        // Glow behind card when running
+        if (isRunning) {
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .blur(24.dp)
+                    .background(
+                        NoxGreen.copy(alpha = glowAlpha),
+                        shape
+                    )
             )
-            .border(1.dp, borderGradient, shape)
-            .clickable(onClick = onClick)
-            .padding(20.dp)
-    ) {
-        Column {
-            // Top row: icon, name, status
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                // OS Icon with gradient bg
-                Box(
-                    modifier = Modifier
-                        .size(52.dp)
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(
-                            brush = Brush.linearGradient(
-                                when (vm.osType) {
-                                    com.noxos.vm.data.model.OsType.WINDOWS -> listOf(
-                                        Color(0xFF0078D4).copy(alpha = 0.2f),
-                                        Color(0xFF00BCF2).copy(alpha = 0.1f)
-                                    )
-                                    com.noxos.vm.data.model.OsType.KALI_LINUX -> listOf(
-                                        NoxPurple.copy(alpha = 0.2f),
-                                        NoxPink.copy(alpha = 0.1f)
-                                    )
-                                    com.noxos.vm.data.model.OsType.UBUNTU -> listOf(
-                                        NoxOrange.copy(alpha = 0.2f),
-                                        NoxRed.copy(alpha = 0.1f)
-                                    )
-                                }
-                            )
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(vm.osType.iconEmoji, fontSize = 26.sp)
-                }
+        }
 
-                Spacer(Modifier.width(14.dp))
-
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = vm.name,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = NoxTextPrimary,
-                        fontWeight = FontWeight.Bold
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(shape)
+                .background(
+                    brush = Brush.verticalGradient(
+                        listOf(NoxCardSurface, NoxCardSurface.copy(alpha = 0.85f))
                     )
-                    Text(
-                        text = vm.osType.displayName,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = NoxTextSecondary
-                    )
-                }
+                )
+                .border(1.dp, borderGradient, shape)
+                .clickable(onClick = onClick)
+                .padding(20.dp)
+        ) {
+            Column {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    // OS Icon with glow
+                    val iconColors = when (vm.osType) {
+                        com.noxos.vm.data.model.OsType.WINDOWS -> listOf(
+                            Color(0xFF0078D4).copy(alpha = 0.2f),
+                            Color(0xFF00BCF2).copy(alpha = 0.1f)
+                        )
+                        com.noxos.vm.data.model.OsType.KALI_LINUX -> listOf(
+                            NoxPurple.copy(alpha = 0.2f),
+                            NoxPink.copy(alpha = 0.1f)
+                        )
+                        com.noxos.vm.data.model.OsType.UBUNTU -> listOf(
+                            NoxOrange.copy(alpha = 0.2f),
+                            NoxRed.copy(alpha = 0.1f)
+                        )
+                    }
 
-                StatusPill(status = vm.status)
-            }
-
-            Spacer(Modifier.height(16.dp))
-
-            // Specs row
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                SpecChip("${vm.ramMb} MB", "RAM", NoxCyan, Modifier.weight(1f))
-                SpecChip("${vm.diskGb} GB", "Disco", NoxPurple, Modifier.weight(1f))
-                SpecChip("${vm.cpuCores} cores", "CPU", NoxPink, Modifier.weight(1f))
-            }
-
-            Spacer(Modifier.height(16.dp))
-
-            // Actions
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(
-                    onClick = onDelete,
-                    modifier = Modifier.size(40.dp)
-                ) {
-                    Icon(Icons.Default.Delete, "Eliminar", tint = NoxTextMuted, modifier = Modifier.size(20.dp))
-                }
-
-                Spacer(Modifier.width(8.dp))
-
-                if (isRunning) {
-                    Surface(
-                        onClick = onStop,
-                        shape = RoundedCornerShape(14.dp),
-                        color = NoxRed.copy(alpha = 0.15f)
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                    Box(contentAlignment = Alignment.Center) {
+                        Box(
+                            modifier = Modifier
+                                .size(52.dp)
+                                .blur(12.dp)
+                                .background(
+                                    Brush.linearGradient(iconColors.map { it.copy(alpha = it.alpha * 2) }),
+                                    RoundedCornerShape(16.dp)
+                                )
+                        )
+                        Box(
+                            modifier = Modifier
+                                .size(52.dp)
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(brush = Brush.linearGradient(iconColors)),
+                            contentAlignment = Alignment.Center
                         ) {
-                            Icon(Icons.Rounded.Stop, null, tint = NoxRed, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Detener", color = NoxRed, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                            Text(vm.osType.iconEmoji, fontSize = 26.sp)
                         }
                     }
-                } else {
-                    Surface(
-                        onClick = onStart,
-                        shape = RoundedCornerShape(14.dp),
-                        color = Color.Transparent,
-                        modifier = Modifier.background(
-                            brush = Brush.horizontalGradient(listOf(NoxPurple, NoxPink)),
-                            shape = RoundedCornerShape(14.dp)
+
+                    Spacer(Modifier.width(14.dp))
+
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = vm.name,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = NoxTextPrimary,
+                            fontWeight = FontWeight.Bold
                         )
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                        Text(
+                            text = vm.osType.displayName,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = NoxTextSecondary
+                        )
+                    }
+
+                    StatusPill(status = vm.status)
+                }
+
+                Spacer(Modifier.height(16.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    SpecChip("${vm.ramMb} MB", "RAM", NoxCyan, Modifier.weight(1f))
+                    SpecChip("${vm.diskGb} GB", "Disco", NoxPurple, Modifier.weight(1f))
+                    SpecChip("${vm.cpuCores} cores", "CPU", NoxPink, Modifier.weight(1f))
+                }
+
+                Spacer(Modifier.height(16.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(onClick = onDelete, modifier = Modifier.size(40.dp)) {
+                        Icon(Icons.Default.Delete, "Eliminar", tint = NoxTextMuted, modifier = Modifier.size(20.dp))
+                    }
+
+                    Spacer(Modifier.width(8.dp))
+
+                    if (isRunning) {
+                        Surface(
+                            onClick = onStop,
+                            shape = RoundedCornerShape(14.dp),
+                            color = NoxRed.copy(alpha = 0.15f)
                         ) {
-                            Icon(Icons.Rounded.PlayArrow, null, tint = Color.White, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Iniciar", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                            Row(
+                                modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(Icons.Rounded.Stop, null, tint = NoxRed, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Detener", color = NoxRed, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                            }
+                        }
+                    } else {
+                        Surface(
+                            onClick = onStart,
+                            shape = RoundedCornerShape(14.dp),
+                            color = Color.Transparent,
+                            modifier = Modifier.background(
+                                brush = Brush.horizontalGradient(listOf(NoxPurple, NoxPink)),
+                                shape = RoundedCornerShape(14.dp)
+                            )
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(Icons.Rounded.PlayArrow, null, tint = Color.White, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Iniciar", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                            }
                         }
                     }
                 }
@@ -222,9 +253,19 @@ private fun PulsingDot(color: Color) {
         ),
         label = "dotPulse"
     )
+    val dotScale by infiniteTransition.animateFloat(
+        initialValue = 1f,
+        targetValue = 1.3f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1000),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "dotScale"
+    )
     Box(
         modifier = Modifier
             .size(7.dp)
+            .scale(dotScale)
             .clip(CircleShape)
             .background(color.copy(alpha = alpha))
     )
